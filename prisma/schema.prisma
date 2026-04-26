@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  bio           String?   @default("")
+  defaultTone   String    @default("professional")
+  defaultLanguage String @default("en")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  refreshTokens RefreshToken[]
+  socialAccounts SocialAccount[]
+  aiKeys        AiKey?
+  posts         Post[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SocialAccount {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform         String   // TWITTER, LINKEDIN, INSTAGRAM, THREADS
+  accessTokenEnc   String   // encrypted
+  refreshTokenEnc  String?  // encrypted
+  handle           String?
+  connectedAt      DateTime @default(now())
+}
+
+model AiKey {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  openaiKeyEnc     String?
+  anthropicKeyEnc  String?
+  updatedAt        DateTime @updatedAt
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  idea        String   @db.Text
+  postType    String   // Announcement, Thread, Story, Promotional, Educational, Opinion
+  tone        String
+  language    String   @default("en")
+  modelUsed   String   // gpt-4o, claude-sonnet
+  status      String   @default("draft") // draft, queued, publishing, published, failed
+  publishAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  platformPosts PlatformPost[]
+}
+
+model PlatformPost {
+  id          String   @id @default(cuid())
+  postId      String
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform    String   // TWITTER, LINKEDIN, INSTAGRAM, THREADS
+  content     String   @db.Text
+  status      String   @default("queued") // queued, processing, published, failed, cancelled
+  publishedAt DateTime?
+  errorMessage String?
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+}
